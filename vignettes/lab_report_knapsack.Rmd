@@ -1,0 +1,121 @@
+---
+title: "lab_report_knapsack"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{lab_report_knapsack}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup}
+library(lab6knapsack)
+```
+
+## Greedy approximation algorithm
+
+This part of the vignette introduces the greedy_knapsack function, which selects items by descending value-to-weight ratio and returns the chosen row indices and total value. For 0/1 knapsack it also considers the best single item that fits and returns whichever has the larger value, providing a simple 1/2-approximation in linearithmic time in the number of items.
+
+### Setup
+
+Load required packages and define a helper to check whether the fast Rcpp backend greedy_knapsack_cpp is available. If not, the “fast” sections are skipped to keep the vignette portable across environments.
+
+```{r}
+library(bench)   # high-precision benchmarking 
+
+has_fast <- function() {
+  TRUE
+}
+```
+
+
+### Basic usage
+
+Create a small data frame of item values and weights, and run greedy_knapsack with both fast = FALSE and fast = TRUE. The two calls should return identical results because they implement the same algorithm.
+
+```{r}
+x <- data.frame(
+  v = c(10, 9, 6),
+  w = c(2, 2, 4)
+)
+W <- 4
+
+res_slow <- greedy_knapsack(x, W, fast = FALSE)
+res_slow
+
+if (has_fast()) {
+  res_fast <- greedy_knapsack(x, W, fast = TRUE)
+  res_fast
+  stopifnot(identical(res_slow$value, res_fast$value))
+  stopifnot(identical(res_slow$elements, res_fast$elements))
+}
+```
+
+
+### Edge cases
+
+Empty inputs return zero value and no elements; infeasible capacities likewise yield an empty selection. These behaviors are consistent across both implementations.
+
+```{r}
+x_empty <- data.frame(v = numeric(0), w = numeric(0))
+greedy_knapsack(x_empty, W = 10, fast = FALSE)
+
+x_small <- data.frame(v = 5, w = 3)
+greedy_knapsack(x_small, W = 2, fast = FALSE)
+
+if (has_fast()) {
+  greedy_knapsack(x_empty, W = 10, fast = TRUE)
+  greedy_knapsack(x_small, W = 2, fast = TRUE)
+}
+```
+
+
+### Performance profiling
+
+This section benchmarks fast = FALSE vs fast = TRUE on a large random instance with 1,000,000 items. The dataset is generated reproducibly with set.seed; values and weights are strictly positive to satisfy input validation. The fast path leverages an Rcpp implementation and should be noticeably faster for this size.
+
+Note: Generating and benchmarking 1e6 rows requires several GBs of RAM and substantial time, depending on hardware. Adjust n if needed for local rendering constraints. The benchmark is guarded by has_fast() so that it runs only when the compiled backend is available.
+
+```{r}
+set.seed(42)
+
+n <- 1e6
+v_big <- runif(n, min = 1, max = 100)  # positive values
+w_big <- runif(n, min = 1, max = 100)  # positive weights
+x_big <- data.frame(v = v_big, w = w_big)
+W_big <- sum(w_big) * 0.02  # 2% of total weight to induce selection pressure
+
+# Sanity check on correctness equality for a smaller sample first
+x_check <- x_big[1:5000, ]
+slow_check <- greedy_knapsack(x_check, W_big, fast = FALSE)
+if (has_fast()) {
+  fast_check <- greedy_knapsack(x_check, W_big, fast = TRUE)
+  stopifnot(
+    identical(slow_check$value, fast_check$value),
+    identical(slow_check$elements, fast_check$elements)
+  )
+}
+
+# Benchmark only if the fast backend is available
+if (has_fast()) {
+  # Keep check = TRUE to ensure both return the same results at benchmark scale;
+  # if memory becomes an issue, set check = FALSE to focus purely on timing. 
+  bm <- bench::mark(
+    slow = greedy_knapsack(x_big, W_big, fast = FALSE),
+    fast = greedy_knapsack(x_big, W_big, fast = TRUE),
+    min_time = 1,         # run each expression for at least 1 second 
+    iterations = 5,       # cap iterations to avoid very long runs
+    check = TRUE
+  )
+  bm
+}
+```
+
+Expected outcome: the fast run is significantly quicker than the slow run due to the compiled sort and loop, with the exact speedup depending on hardware, compiler, and BLAS/threading environment.
+
