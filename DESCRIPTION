@@ -1,0 +1,24 @@
+Package: lab6knapsack
+Type: Package
+Title: Knapsack problem solver
+Version: 0.1.0
+Authors@R: c( 
+  person(
+      "Sergey", "Volchkov",
+      email = "servo519@student.liu.se",
+      role = c("aut", "cre")
+    ),
+    person(
+      "Md Shahin", "patowary",
+      email = "mdpa888@student.liu.se",
+      role = c("aut", "ctb")
+    ))
+Description: Utilities for solving knapsack problem.
+    Brute-force, dynamic programming and greedy heuristic approaches.
+License: MIT + file LICENSE
+Encoding: UTF-8
+LazyData: true
+Suggests: 
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+RoxygenNote: 7.3.2
