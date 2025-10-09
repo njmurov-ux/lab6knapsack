@@ -19,3 +19,12 @@ list(value = numeric, elements = integer vector of 1-based indices)
 \description{
 Greedy knapsack (R or Rcpp)
 }
+\examples{
+x <- data.frame(
+  v = c(6, 10, 12),
+  w = c(1, 2, 3)
+)
+res <- greedy_knapsack(x, W = 5, fast=TRUE)
+res$value
+res$elements
+}
